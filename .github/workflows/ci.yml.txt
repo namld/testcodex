@@ -1,0 +1,42 @@
+name: CI/CD
+
+on:
+  push:
+    branches:
+      - main   # mỗi lần push main sẽ chạy tự động
+
+jobs:
+  build-and-deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v3
+      - name: Setup Node.js
+        uses: actions/setup-node@v3
+        with:
+          node-version: 18
+          cache: 'npm'
+
+      - name: Install deps
+        run: npm install
+
+      - name: Run tests
+        run: npm run test
+
+      - name: Build
+        run: npm run build
+
+      - name: Docker build & push
+        run: |
+          docker build -t your-docker-user/task-manager-api ./apps/api
+          docker build -t your-docker-user/task-manager-web ./apps/web
+          echo $DOCKER_PASSWORD | docker login -u $DOCKER_USERNAME --password-stdin
+          docker push your-docker-user/task-manager-api
+          docker push your-docker-user/task-manager-web
+
+      - name: Deploy to server
+        run: |
+          ssh user@your-server "
+            cd /home/user/task-manager &&
+            git pull origin main &&
+            docker compose up -d --build
+          "
